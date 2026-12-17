@@ -10,10 +10,7 @@ import {
 } from "@cloudflare/workers-utils/config";
 import { fetchResult, logger } from "../../shared/context";
 import { isWorkerNotFoundError } from "./worker-not-found-error";
-import type {
-	ComplianceConfig,
-	ServiceMetadataRes,
-} from "@cloudflare/workers-utils";
+import type { ComplianceConfig } from "@cloudflare/workers-utils";
 
 const getCloudflareAccountIdFromEnv = getEnvironmentVariableFactory({
 	variableName: "CLOUDFLARE_ACCOUNT_ID",
@@ -48,9 +45,9 @@ export async function verifyWorkerMatchesCITag(
 		);
 	}
 
-	const worker = await fetchResult<ServiceMetadataRes>(
+	const worker = await fetchResult<{ id?: string; name?: string }>(
 		complianceConfig,
-		`/accounts/${accountId}/workers/services/${workerName}`
+		`/accounts/${accountId}/workers/workers/${workerName}`
 	).catch((e: unknown) => {
 		logger.debug(e);
 		if (isWorkerNotFoundError(e)) {
@@ -71,7 +68,9 @@ export async function verifyWorkerMatchesCITag(
 			{ telemetryMessage: "ci match tag validation failed" }
 		);
 	});
-	const tag = worker?.default_environment.script?.tag;
+	// The v2 endpoint resolves 32-hex path parameters by script tag before script
+	// name, so verify the returned Worker actually has the configured name.
+	const tag = worker?.name === workerName ? worker.id : undefined;
 	if (!tag) {
 		throw new FatalError(
 			`The Worker "${workerName}" was not found in your account. Check that the name in your ${configFileName(configPath)} file is correct and that the Worker exists in this account.`,

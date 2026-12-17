@@ -18,19 +18,14 @@ describe("match-tag", () => {
 	mockApiToken();
 	function mockWorker(workerName: string, tag: string | null) {
 		const dummyWorker = {
-			id: workerName,
-			default_environment: {
-				environment: "production",
-				created_on: "1987-09-27",
-				modified_on: "1987-09-27",
-				script: tag === null ? null : { id: workerName, tag },
-			},
+			...(tag === null ? {} : { id: tag }),
+			name: workerName,
 			created_on: "1987-09-27",
-			modified_on: "1987-09-27",
+			updated_on: "1987-09-27",
 		};
 		msw.use(
 			http.get(
-				`*/accounts/:accountId/workers/services/:workerName`,
+				`*/accounts/:accountId/workers/workers/:workerName`,
 				({ params }) => {
 					if (params.workerName === workerName) {
 						return HttpResponse.json(
@@ -63,12 +58,12 @@ describe("match-tag", () => {
 								success: false,
 								errors: [
 									{
-										code: 10090,
+										code: 10007,
 									},
 								],
 								messages: [],
 							},
-							{ status: 200 }
+							{ status: 404 }
 						);
 					}
 				},
@@ -133,6 +128,43 @@ describe("match-tag", () => {
 			);
 		});
 
+		it("rejects when the v2 endpoint resolves a 32-hex config name by tag to a different Worker name", async ({
+			expect,
+		}) => {
+			const expectedTag = "0123456789abcdef0123456789abcdef";
+			vi.stubEnv("WRANGLER_CI_MATCH_TAG", expectedTag);
+			msw.use(
+				http.get(
+					`*/accounts/:accountId/workers/workers/:workerName`,
+					({ params }) => {
+						expect(params.workerName).toBe(expectedTag);
+						return HttpResponse.json(
+							{
+								success: true,
+								errors: [],
+								messages: [],
+								result: {
+									id: expectedTag,
+									name: "actual-worker",
+								},
+							},
+							{ status: 200 }
+						);
+					},
+					{ once: true }
+				)
+			);
+			await expect(
+				verifyWorkerMatchesCITag(
+					COMPLIANCE_REGION_CONFIG_UNKNOWN,
+					"some-account-id",
+					expectedTag
+				)
+			).rejects.toThrow(
+				`The Worker "${expectedTag}" was not found in your account.`
+			);
+		});
+
 		it("catches all other API errors and throws proper error", async ({
 			expect,
 		}) => {
@@ -147,7 +179,7 @@ describe("match-tag", () => {
 			).rejects.toMatchInlineSnapshot(
 				`
 				[Error: An error occurred while trying to validate that the Worker name matches what is expected by the build system.
-				A request to the Cloudflare API (/accounts/some-account-id/workers/services/auth-error-worker) failed.
+				A request to the Cloudflare API (/accounts/some-account-id/workers/workers/auth-error-worker) failed.
 				Authentication error [code: 10000]]
 			`
 			);
@@ -230,7 +262,7 @@ describe("match-tag", () => {
 				).rejects.toMatchInlineSnapshot(
 					`
 					[Error: An error occurred while trying to validate that the Worker name matches what is expected by the build system.
-					A request to the Cloudflare API (/accounts/some-account-id/workers/services/auth-error-worker) failed.
+					A request to the Cloudflare API (/accounts/some-account-id/workers/workers/auth-error-worker) failed.
 					Authentication error [code: 10000]]
 				`
 				);

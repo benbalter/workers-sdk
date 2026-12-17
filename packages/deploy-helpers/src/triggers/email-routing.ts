@@ -20,7 +20,6 @@ import type {
 	EmailRoutingPlanRequest,
 	EmailRoutingPlanResponse,
 } from "./email-routing-plan";
-import type { ServiceMetadataRes } from "@cloudflare/workers-utils";
 import type { Config } from "@cloudflare/workers-utils/config";
 
 /**
@@ -106,13 +105,21 @@ async function resolveOwnerWorkerTag(
 	const deadline = Date.now() + PLAN_RETRY_TIMEOUT_MS;
 	for (;;) {
 		try {
-			const { default_environment } = await fetchResult<ServiceMetadataRes>(
+			const worker = await fetchResult<{ id?: string; name?: string }>(
 				config,
-				`/accounts/${accountId}/workers/services/${scriptName}`
+				`/accounts/${accountId}/workers/workers/${scriptName}`
 			);
-			const tag = default_environment.script?.tag;
-			if (tag) {
-				return tag;
+			// The v2 endpoint resolves 32-hex path parameters by script tag before
+			// script name, so fail immediately if a different Worker is returned
+			// rather than retrying or stamping another Worker's tag.
+			if (worker.name !== undefined && worker.name !== scriptName) {
+				throw new UserError(
+					`The Worker "${scriptName}" could not be resolved by name because the API returned a different Worker ("${worker.name}").`,
+					{ telemetryMessage: "email routing worker name mismatch" }
+				);
+			}
+			if (worker.id && worker.name === scriptName) {
+				return worker.id;
 			}
 		} catch (error) {
 			if (!isWorkerNotFoundError(error)) {

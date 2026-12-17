@@ -94,16 +94,16 @@ describe("applyEmailRoutingAddresses", () => {
 		const body =
 			typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
 
-		if (path.endsWith(`/workers/services/${WORKER_NAME}`)) {
+		if (path.includes("/workers/workers/")) {
 			metadataRequests++;
 			const code = metadataFailures.shift();
 			if (code === null) {
-				return { default_environment: { script: null } };
+				return {};
 			}
 			if (code !== undefined) {
 				throw { code };
 			}
-			return { default_environment: { script: { tag: WORKER_TAG } } };
+			return { id: WORKER_TAG, name: WORKER_NAME };
 		}
 		if (path.endsWith("/email/routing/rules/plan")) {
 			const error = planFailures.shift();
@@ -203,6 +203,22 @@ describe("applyEmailRoutingAddresses", () => {
 		expect(metadataRequests).toBe(1);
 		expect(planBody).toMatchObject({ owner_worker_tag: WORKER_TAG });
 		expect(logs.join("\n")).toContain("Email Routing rules are up to date.");
+	});
+
+	it("rejects immediately when the v2 endpoint resolves a 32-hex name by tag to another Worker", async ({
+		expect,
+	}) => {
+		await expect(
+			applyEmailRoutingAddresses({
+				config: testConfig(["support@example.com"]),
+				accountId: ACCOUNT_ID,
+				scriptName: WORKER_TAG,
+				workerTag: null,
+			})
+		).rejects.toThrow(/could not be resolved by name/);
+
+		expect(metadataRequests).toBe(1);
+		expect(planBody).toBeUndefined();
 	});
 
 	it.for([10007, null])(
