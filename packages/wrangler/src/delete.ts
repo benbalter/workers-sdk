@@ -172,7 +172,7 @@ export const deleteCommand = createCommand({
 
 			await fetchResult(
 				config,
-				`/accounts/${accountId}/workers/services/${scriptName}`,
+				`/accounts/${accountId}/workers/scripts/${scriptName}`,
 				{ method: "DELETE" },
 				new URLSearchParams({ force: needsForceDelete.toString() })
 			);
