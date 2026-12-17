@@ -665,6 +665,23 @@ describe("init", () => {
 		function mockSupportingDashRequests(expectedAccountId: string) {
 			msw.use(
 				http.get(
+					`*/accounts/:accountId/workers/workers/:scriptName`,
+					({ params }) => {
+						expect(params.accountId).toEqual(expectedAccountId);
+						expect(params.scriptName).toEqual(worker.service.id);
+
+						return HttpResponse.json(
+							{
+								success: true,
+								errors: [],
+								messages: [],
+								result: { id: "worker-tag", name: worker.service.id },
+							},
+							{ status: 200 }
+						);
+					}
+				),
+				http.get(
 					`*/accounts/:accountId/workers/services/:scriptName`,
 					({ params }) => {
 						expect(params.accountId).toEqual(expectedAccountId);
@@ -930,19 +947,19 @@ describe("init", () => {
 		it("should fail on init --from-dash on non-existent worker name", async () => {
 			msw.use(
 				http.get(
-					`*/accounts/:accountId/workers/services/:scriptName`,
+					`*/accounts/:accountId/workers/workers/:scriptName`,
 					() => {
 						return HttpResponse.json(
 							{
 								success: false,
 								errors: [
 									{
-										code: 10090,
-										message: "workers.api.error.service_not_found",
+										code: 10007,
+										message: "This Worker does not exist on your account.",
 									},
 								],
 								messages: [],
-								result: worker.service,
+								result: null,
 							},
 							{ status: 404 }
 						);
@@ -963,6 +980,35 @@ describe("init", () => {
 
 					"
 				`);
+		});
+
+		it("should fail on init --from-dash when v2 resolves a 32-hex tag to a different Worker name", async () => {
+			const tag = "0123456789abcdef0123456789abcdef";
+			msw.use(
+				http.get(
+					`*/accounts/:accountId/workers/workers/:scriptName`,
+					({ params }) => {
+						expect(params.scriptName).toEqual(tag);
+						return HttpResponse.json(
+							{
+								success: true,
+								errors: [],
+								messages: [],
+								result: { id: tag, name: "actual-worker" },
+							},
+							{ status: 200 }
+						);
+					},
+					{ once: true }
+				)
+			);
+			await expect(
+				runWrangler(
+					`init isolinear-optical-chip --from-dash ${tag} --no-delegate-c3`
+				)
+			).rejects.toThrow(
+				"wrangler couldn't find a Worker with that name in your account."
+			);
 		});
 
 		it("should download source script from dashboard w/ out positional <name>", async () => {
