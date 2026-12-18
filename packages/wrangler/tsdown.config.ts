@@ -169,7 +169,12 @@ export default defineConfig((options): UserConfig[] => [
 			),
 			alwaysBundle: [/^@cloudflare\/workers-utils(?:\/|$)/],
 			dts: {
-				neverBundle: [/^@cloudflare\/workers-utils(?:\/|$)/],
+				// The SDK is bundled into cli.js, but its `cloudflare/shims/web` side-effect
+				// import must not inline the SDK's shim declarations into cli.d.ts.
+				neverBundle: [
+					/^@cloudflare\/workers-utils(?:\/|$)/,
+					/^cloudflare(?:\/|$)/,
+				],
 				alwaysBundle: [
 					/^@cloudflare\/(?!(?:workers-types|workers-utils)(?:\/|$))/,
 				],

@@ -4853,9 +4853,6 @@ importers:
       '@types/yargs':
         specifier: 17.0.24
         version: 17.0.24
-      cloudflare:
-        specifier: 5.2.0
-        version: 5.2.0
       devtools-protocol:
         specifier: 0.0.1182435
         version: 0.0.1182435
@@ -5013,6 +5010,9 @@ importers:
       cli-table3:
         specifier: ^0.6.3
         version: 0.6.3
+      cloudflare:
+        specifier: 5.2.0
+        version: 5.2.0
       cmd-shim:
         specifier: ^4.1.0
         version: 4.1.0

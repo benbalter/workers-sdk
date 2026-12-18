@@ -6,9 +6,8 @@ export const EXTERNAL_DEPENDENCIES = [
 	// stays bundled because Wrangler is CommonJS and workers-utils is ESM-only.
 	"@cloudflare/workers-utils",
 
-	// The public API exposes SDK and protocol types. Keep these packages installed
+	// The public API exposes protocol types. Keep these packages installed
 	// so consumers can resolve their declarations without bundling their namespaces.
-	"cloudflare",
 	"devtools-protocol",
 	"@types/yargs",
 
@@ -81,6 +80,11 @@ export const IGNORED_DIST_IMPORTS = [
 	// @webcontainer/env probes @blitz/internal/env inside try/catch. Its absence
 	// makes isWebContainer() return false and leaves normal URLs unchanged.
 	"@blitz/internal",
+
+	// node-fetch (bundled through the cloudflare SDK) loads encoding inside
+	// try/catch, only for its non-UTF-8 textConverted() helper. Wrangler passes
+	// its own undici fetch to the SDK client, so it never uses node-fetch.
+	"encoding",
 
 	// recast tries babylon only if loading @babel/parser throws. The primary
 	// parser is bundled with Wrangler, so this legacy fallback is unnecessary.
